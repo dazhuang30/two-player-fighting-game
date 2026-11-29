@@ -1,0 +1,23 @@
+/* 裂距 Rift Interval — 布局与画布缩放（16:9 等比缩放，多余区域深色背景填充） */
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #05080C;
+  height: 100%;
+  overflow: hidden;
+}
+#wrap {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #05080C;
+}
+#game {
+  width: min(100vw, 177.78vh);
+  height: min(56.25vw, 100vh);
+  display: block;
+  background: #101923;
+  cursor: default;
+}
