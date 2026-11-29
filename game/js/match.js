@@ -17,6 +17,8 @@
       roundWinner: -1, // 0 或 1，本回合胜者；-1 未定
       matchWinner: -1,
       fightBanner: 0, // FIGHT 提示剩余帧
+      firstHit: -1, // 本回合/SD 内第一个命中对方的玩家（0/1），加赛双 KO 裁决用
+      sdRestarts: 0, // 本回合内加赛重启次数（双 KO），达到上限后按 firstHit 裁决
       matchStats: [
         { hits: 0, perfectGuards: 0, punishes: 0, counters: 0, attacks: 0 },
         { hits: 0, perfectGuards: 0, punishes: 0, counters: 0, attacks: 0 },
@@ -45,6 +47,8 @@
     m.timer = CFG.roundTimeFrames;
     m.roundWinner = -1;
     m.fightBanner = 0;
+    m.firstHit = -1;
+    m.sdRestarts = 0;
     var f0 = game.fighters[0], f1 = game.fighters[1];
     F.resetFighter(f0, 420);
     F.resetFighter(f1, 860);
@@ -62,6 +66,10 @@
     m.suddenDeath = true;
     m.phase = 'suddenIntro';
     m.phaseFrame = 0;
+    // 重置计时器（加赛不再倒计时；防止旧的 timer<=0 再次触发加赛），
+    // firstHit 重新记录（本次加赛内的先手命中用于双 KO 裁决）
+    m.timer = CFG.roundTimeFrames;
+    m.firstHit = -1;
     var f0 = game.fighters[0], f1 = game.fighters[1];
     // 双方生命重置为 1，能量重置为 50、格挡槽重置为 100，位置重置，不再设倒计时
     [f0, f1].forEach(function (f, i) {
@@ -91,17 +99,21 @@
     var f0 = game.fighters[0], f1 = game.fighters[1];
     var ko0 = f0.hp <= 0, ko1 = f1.hp <= 0;
     if (ko0 && ko1) {
-      // 双方同时 KO：进入决胜加赛（已在加赛中则重新加赛）
+      // 双方同时 KO：正常回合进入决胜加赛；加赛中再次双 KO 允许重启一次，
+      // 第二次双 KO 按本次加赛先手命中裁决（firstHit），避免无限重启
       if (!m.suddenDeath) { startSuddenDeath(game); return true; }
-      startSuddenDeath(game); return true;
+      if (m.sdRestarts < 1) { m.sdRestarts++; startSuddenDeath(game); return true; }
+      endRound(game, m.firstHit < 0 ? 0 : m.firstHit);
+      return true;
     }
     if (ko0 || ko1) {
       endRound(game, ko0 ? 1 : 0);
       return true;
     }
     if (m.timer <= 0) {
+      // 加赛中不倒计时：只在非加赛才处理时间耗尽（加赛只能以 KO 结束）
+      if (m.suddenDeath) return false;
       if (f0.hp === f1.hp) {
-        if (!m.suddenDeath) { startSuddenDeath(game); return true; }
         startSuddenDeath(game); return true;
       }
       endRound(game, f0.hp > f1.hp ? 0 : 1);

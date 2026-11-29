@@ -447,14 +447,17 @@
     }
     rafId = requestAnimationFrame(frame);
 
-    // 调试/测试钩子：供截图与验收测试读取游戏状态、单步推进、停止实时循环
-    global.__rift = {
-      game: game,
-      step: function () { step(game); },
-      startMatch: function () { startMatch(game); },
-      stopLoop: function () { cancelAnimationFrame(rafId); },
-      version: 'rift-interval-1.0.0',
-    };
+    // 调试/测试钩子：仅当 URL 带有 ?debug=1 时挂载（正常游玩不暴露）。
+    // 供截图脚本观察状态与验收测试单步推进逻辑帧；不参与任何战斗结算。
+    if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('debug') === '1') {
+      global.__rift = {
+        game: game,
+        step: function () { step(game); },
+        startMatch: function () { startMatch(game); },
+        stopLoop: function () { cancelAnimationFrame(rafId); },
+        version: 'rift-interval-1.0.0',
+      };
+    }
     return game;
   }
 

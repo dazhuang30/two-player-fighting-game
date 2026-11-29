@@ -64,7 +64,8 @@
     // kind: 'hit' | 'punish' | 'counter' | 'break'
     var dmg = Math.round(move.damage * mult);
     defender.hp = Math.max(0, defender.hp - dmg);
-    defender.stats.hits++;
+    // 命中数记在攻击方名下：回合结算的“攻击命中率 = 造成完整伤害的招式 ÷ 已发动的攻击”
+    attacker.stats.hits++;
     if (kind === 'punish') attacker.stats.punishes++;
     if (kind === 'counter') attacker.stats.counters++;
     var stun = move.hitstun + extraStun;
@@ -86,7 +87,10 @@
     var box = attackBox(attacker);
     var hurt = hurtBox(defender);
     var pt = box ? hitPoint(box, hurt) : { x: defender.x, y: CFG.groundY - defender.y - defender.def.height / 2 };
-    attacker.attack.hitDone = true;
+    // 同帧换血：攻击者的招式可能已被本帧先结算的另一命中打断
+    // （applyStun 会清空 attack）。招式已取消、不会二次命中，只需跳过标记；
+    // 本次命中的伤害仍按结算前快照的招式（hit.move）正常结算。
+    if (attacker.attack) attacker.attack.hitDone = true;
     var ev = { x: pt.x, y: pt.y, moveKey: move.key, moveName: move.name };
 
     // 格挡中（地面）：按住格挡且处于 Guard 状态
@@ -133,10 +137,11 @@
     }
 
     // 命中：按结算前状态判定 Punish / Counter（互斥）
+    // Counter：对手处于攻击前摇 / 攻击有效帧 / 落地收招；Punish：仅对手处于收招 / 冲刺
     var mult = 1, extraStun = 0, kind = 'hit';
-    if (preState === 'Startup') {
+    if (preState === 'Startup' || preState === 'Active' || preState === 'Landing') {
       mult = 1.1; extraStun = 2; kind = 'counter';
-    } else if (preState === 'Active' || preState === 'Recovery' || preState === 'Dash' || preState === 'Landing') {
+    } else if (preState === 'Recovery' || preState === 'Dash') {
       mult = 1.2; extraStun = 4; kind = 'punish';
     }
     var dmg = dealFullDamage(game, attacker, defender, move, mult, extraStun, kind);
@@ -153,6 +158,8 @@
     pre[game.fighters[1].player] = game.fighters[1].state;
     var maxStop = 0;
     for (var i = 0; i < hits.length; i++) {
+      // 记录本回合/SD 内第一个命中对方的玩家（加赛双 KO 裁决用）
+      if (game.match.firstHit < 0) game.match.firstHit = hits[i].attacker.player - 1;
       var r = resolveOneHit(game, hits[i], pre[hits[i].defender.player]);
       if (r.hitstop > maxStop) maxStop = r.hitstop;
     }
